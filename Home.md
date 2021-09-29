@@ -1,1 +1,1 @@
-Welcome to the akfishcondition wiki!
+See wiki pages on the sidebar.
