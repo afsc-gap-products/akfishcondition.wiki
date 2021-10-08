@@ -1,6 +1,6 @@
 # Introduction
 
-This wiki contains code and instructions for retrieving and updating AFSC/RACE/GAP data in the akfishcondition package. It is intended to be run locally from a clone of the akfishcondition repository and with a connection to AFSC's database. Code blocks for sections 1-3 are intended to be run in order without clearing the environment or restarting R/R Studio.
+This wiki contains code and instructions for retrieving and updating AFSC/RACE/GAP data in the akfishcondition package. It is intended to be run locally from a clone of the akfishcondition repository and with a connection to AFSC's database. Code blocks are intended to be run in order. Code blocks for sections 1-3 are intended to be run in order without clearing the environment or restarting R/R Studio.
 
 
 The data in the package are used to calculate the summer groundfish morphometric condition indicators that are used in Ecosystem Status Reports (ESRs) and Ecosystem and Socioeconomic Profiles (ESPs) for the eastern Bering Sea continental shelf, northern Bering Sea, Aleutian Islands, and Gulf of Alaska regions. Data and indicators in the akfishcondition package are intended to be updated annually for each stock assessment cycle.
@@ -82,12 +82,13 @@ pcod_goa_dat <- goa_dat %>% dplyr::filter(SPECIES_CODE == 21720)
 
 ```{r get_ebs, message=FALSE, warning=FALSE}
 # Retrieve EBS biomass for aggregated strata (1=10, 2=20, 3=31-32, 4=41-43, 5=50, 6=61-62)
-ebs_biomass <- RODBC::sqlQuery(channel, akfishcondition::sql_to_rqry(system.file("./sql/ebs_biomass.sql", package = "akfishcondition")))
+ebs_biomass <- RODBC::sqlQuery(channel, akfishcondition::sql_to_rqry(system.file("./sql/ebs_biomass.sql", package = "akfishcondition"))) %>%
+  dplyr::mutate(STRATUM = STRATUM*10) # Convert aggregate stratum table names to match EBS strata
 
 # Retrieve EBS length-weight, update STRATUM field and create YEAR field.
 ebs_lw <- RODBC::sqlQuery(channel, akfishcondition::sql_to_rqry(system.file("./sql/ebs_length_weight.sql", package = "akfishcondition"))) %>%
   dplyr::mutate(YEAR = floor(CRUISE/100),
-                STRATUM = floor(STRATUM/10),
+                STRATUM = floor(STRATUM/10)*10,
                 ID = paste(CRUISE, VESSEL, HAUL, SPECIMENID, sep = "_")) %>%
   dplyr::select(ID, YEAR, REGION, STRATUM, SPECIMENID, COMMON_NAME, SPECIES_CODE, SEX, LENGTH, WEIGHT)
 
@@ -369,20 +370,20 @@ nbs_ann_mean_resid_df <- nbs_dat %>%
 ```{r update_esp_cod}
 # Split into adult and subadult based on Stark (2007)
 pcod_ebs_dat$SPECIES_CODE[pcod_ebs_dat$SPECIES_CODE == 21720  & pcod_ebs_dat$LENGTH < 460] <- 21721
-pcod_ebs_dat$COMMON_NAME[pcod_ebs_dat$SPECIES_CODE == 21720] <- "Pacific cod (>460 mm)"
-pcod_ebs_dat$COMMON_NAME[pcod_ebs_dat$SPECIES_CODE == 21721] <- "Pacific cod (\u2264460 mm)"
+pcod_ebs_dat$COMMON_NAME[pcod_ebs_dat$SPECIES_CODE == 21720] <- "Pacific cod adult"
+pcod_ebs_dat$COMMON_NAME[pcod_ebs_dat$SPECIES_CODE == 21721] <- "Pacific cod juvenile"
 
 pcod_nbs_dat$SPECIES_CODE[pcod_nbs_dat$SPECIES_CODE == 21720  & pcod_nbs_dat$LENGTH < 460] <- 21721
-pcod_nbs_dat$COMMON_NAME[pcod_nbs_dat$SPECIES_CODE == 21720] <- "Pacific cod (>460 mm)"
-pcod_nbs_dat$COMMON_NAME[pcod_nbs_dat$SPECIES_CODE == 21721] <- "Pacific cod (\u2264460 mm)"
+pcod_nbs_dat$COMMON_NAME[pcod_nbs_dat$SPECIES_CODE == 21720] <- "Pacific cod adult"
+pcod_nbs_dat$COMMON_NAME[pcod_nbs_dat$SPECIES_CODE == 21721] <- "Pacific cod juvenile"
 
 pcod_ai_dat$SPECIES_CODE[pcod_ai_dat$SPECIES_CODE == 21720  & pcod_ai_dat$LENGTH < 460] <- 21721
-pcod_ai_dat$COMMON_NAME[pcod_ai_dat$SPECIES_CODE == 21720] <- "Pacific cod (>460 mm)"
-pcod_ai_dat$COMMON_NAME[pcod_ai_dat$SPECIES_CODE == 21721] <- "Pacific cod (\u2264460 mm)"
+pcod_ai_dat$COMMON_NAME[pcod_ai_dat$SPECIES_CODE == 21720] <- "Pacific cod adult"
+pcod_ai_dat$COMMON_NAME[pcod_ai_dat$SPECIES_CODE == 21721] <- "Pacific cod juvenile"
 
 pcod_goa_dat$SPECIES_CODE[pcod_goa_dat$SPECIES_CODE == 21720 & pcod_goa_dat$LENGTH < 420] <- 21721
-pcod_goa_dat$COMMON_NAME[pcod_goa_dat$SPECIES_CODE == 21720] <- "Pacific cod (>420 mm)"
-pcod_goa_dat$COMMON_NAME[pcod_goa_dat$SPECIES_CODE == 21721] <- "Pacific cod (\u2264420 mm)"
+pcod_goa_dat$COMMON_NAME[pcod_goa_dat$SPECIES_CODE == 21720] <- "Pacific cod adult"
+pcod_goa_dat$COMMON_NAME[pcod_goa_dat$SPECIES_CODE == 21721] <- "Pacific cod juvenile"
 
 pcod_ebs_spp_vec <- unique(pcod_ebs_dat$SPECIES_CODE)
 
@@ -611,20 +612,21 @@ save(EBS_INDICATOR,
 
 # 4. Update documentation, install, and restart
 Update version number in DESCRIPTION and update documentation using:
-```{r updater, eval=FALSE, include=FALSE}
+```{r updater, eval=TRUE, include=FALSE}
 devtools::document(roclets = c('rd', 'collate', 'namespace'))
 ```
 
-After updating, reinstall the coldpool package:
+After updating, reinstall the coldpool package.
 ```{r install, eval=FALSE, include=FALSE}
+knitr::knit_exit()
 Rcmd.exe INSTALL --no-multiarch --with-keep.source cold_pool
 ```
 
 # 5. Check that data appears correctly
 Check that the updated cold pool index data is included in the package.
 ```{r qaqc, eval = TRUE, include =FALSE}
-print(akgfmaps::AI_dat$LAST_UPDATE)
-print(akgfmaps::GOA_dat$LAST_UPDATE)
-print(akgfmaps::EBS_dat$LAST_UPDATE)
-print(akgfmaps::NBS_dat$LAST_UPDATE)
+print(akfishcondition::AI_INDICATOR$LAST_UPDATE)
+print(akfishcondition::GOA_INDICATOR$LAST_UPDATE)
+print(akfishcondition::EBS_INDICATOR$LAST_UPDATE)
+print(akfishcondition::NBS_INDICATOR$LAST_UPDATE)
 ```
